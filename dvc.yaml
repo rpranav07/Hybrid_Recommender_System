@@ -1,37 +1,31 @@
+# Reproducible pipeline for the FULL dataset (raw files are tracked by data/*.dvc).
+# Run: dvc pull && dvc repro
 stages:
-  data_cleaning:
-    cmd: python data_cleaning.py
+  clean:
+    cmd: python -m recsys.pipeline --stage clean --data-dir data --artifact-dir artifacts
     deps:
       - data/Music Info.csv
-      - data_cleaning.py
-    outs: 
-      - data/cleaned_data.csv
-
-  transform_data:
-    cmd: python content_based_filtering.py
-    deps:
-      - data/cleaned_data.csv
-      - content_based_filtering.py
-      - data_cleaning.py
+      - src/recsys/data.py
+      - src/recsys/pipeline.py
     outs:
-      - data/transformed_data.npz
-      - transformer.joblib
+      - artifacts/cleaned_data.csv
 
-  interaction_data:
-    cmd: python collaborative_filtering.py
+  features:
+    cmd: python -m recsys.pipeline --stage features --data-dir data --artifact-dir artifacts
+    deps:
+      - artifacts/cleaned_data.csv
+      - src/recsys/features.py
+      - src/recsys/config.py
+      - src/recsys/data.py
+    outs:
+      - artifacts/transformed_data.npz
+      - artifacts/transformer.joblib
+
+  interactions:
+    cmd: python -m recsys.pipeline --stage interactions --data-dir data --artifact-dir artifacts
     deps:
       - data/User Listening History.csv
-      - collaborative_filtering.py
-      - data/cleaned_data.csv
+      - src/recsys/data.py
     outs:
-      - data/track_ids.npy
-      - data/collab_filtered_data.csv
-      - data/interaction_matrix.npz
-
-  transformed_filtered_data:
-    cmd: python transform_filtered_data.py
-    deps:
-      - transform_filtered_data.py
-      - data/collab_filtered_data.csv
-    outs:
-      - data/transformed_hybrid_data.npz
+      - artifacts/interaction_matrix.npz
+      - artifacts/track_ids.npy

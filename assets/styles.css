@@ -1,0 +1,68 @@
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Public+Sans:wght@400;500;600&display=swap');
+
+:root {
+  --paper: #F2F3F8;
+  --ink: #12142B;
+  --ink-soft: #4A4E6D;
+  --line: #D9DCEB;
+  --sound: #3D3DEB;      /* sound / metadata similarity */
+  --listeners: #FF5A5F;  /* listener-behaviour similarity */
+}
+
+html, body, [class*="st-"] { font-family: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+h1, h2, h3, .display { font-family: 'Bricolage Grotesque', 'Public Sans', system-ui, sans-serif; letter-spacing: -0.02em; }
+
+.block-container { padding-top: 2.2rem; max-width: 1100px; }
+header[data-testid="stHeader"] { background: transparent; }
+
+/* ---------- hero ---------- */
+.hero h1 { font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.02; margin: 0 0 .5rem 0; padding: 0; font-weight: 700; }
+.hero p { font-size: 1.05rem; color: var(--ink-soft); max-width: 52ch; line-height: 1.55; margin: 0 0 1.4rem 0; }
+.hero .legend { display: flex; gap: 1.1rem; flex-wrap: wrap; font-size: .85rem; color: var(--ink-soft); margin-bottom: 1.6rem; }
+.hero .legend span::before { content: ""; display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-right: .4rem; vertical-align: -1px; }
+.hero .legend .s::before { background: var(--sound); }
+.hero .legend .l::before { background: var(--listeners); }
+
+/* ---------- seed (the one bold element) ---------- */
+div[class*="st-key-seed"] {
+  background: var(--ink); color: #F2F3F8; border-radius: 20px; padding: 1.6rem 1.8rem 1.2rem 1.8rem; margin: .6rem 0 1.4rem 0;
+}
+div[class*="st-key-seed"] * { color: inherit; }
+div[class*="st-key-seed"] .seed-title { font-family: 'Bricolage Grotesque', sans-serif; font-size: clamp(1.5rem, 3.6vw, 2.2rem); font-weight: 700; line-height: 1.1; margin: 0; }
+div[class*="st-key-seed"] .seed-meta { color: #B9BDDA; margin: .25rem 0 .9rem 0; }
+div[class*="st-key-seed"] .badge { display: inline-block; border: 1px solid #5A5F8C; border-radius: 999px; padding: .15rem .7rem; font-size: .8rem; color: #DADDF5; }
+div[class*="st-key-seed"] audio { filter: invert(.92) hue-rotate(180deg); }
+
+/* ---------- recommendation cards ---------- */
+div[class*="st-key-rec_"] { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.1rem .6rem 1.1rem; }
+.rec-head { display: flex; gap: .9rem; align-items: flex-start; justify-content: space-between; }
+.rec-rank { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 1.6rem; color: var(--ink-soft); line-height: 1; min-width: 1.6rem; }
+.rec-title { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 1.12rem; line-height: 1.2; margin: 0; }
+.rec-meta { color: var(--ink-soft); font-size: .88rem; margin-top: .15rem; }
+.rec-left { display: flex; gap: .8rem; }
+.sig { display: grid; grid-template-columns: 4.6rem 1fr 2.6rem; align-items: center; gap: .6rem; font-size: .8rem; color: var(--ink-soft); margin: .25rem 0; }
+.sig .bar { height: 6px; background: #E8EAF4; border-radius: 3px; overflow: hidden; }
+.sig .bar i { display: block; height: 100%; border-radius: 3px; }
+.sig .bar i.s { background: var(--sound); }
+.sig .bar i.l { background: var(--listeners); }
+.sig b { text-align: right; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.no-preview { color: var(--ink-soft); font-size: .82rem; margin: .5rem 0 .4rem 0; }
+
+/* ---------- sound fingerprint: bars rise once when results render ---------- */
+svg.fp { flex: none; }
+svg.fp .v { transform-origin: bottom; transform-box: fill-box; animation: rise .6s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes rise { from { transform: scaleY(.05); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { svg.fp .v { animation: none; } }
+
+/* ---------- empty state ---------- */
+.empty { border: 1px dashed #B7BBD6; border-radius: 12px; padding: 1.4rem 1.6rem; color: var(--ink-soft); margin: .5rem 0 1rem 0; }
+.empty strong { color: var(--ink); }
+
+/* ---------- misc ---------- */
+[data-testid="stMetric"] { background: transparent; border-left: 3px solid var(--line); padding-left: .8rem; }
+[data-testid="stMetricValue"] { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--sound) !important; outline-offset: 2px; }
+@media (max-width: 640px) {
+  div[class*="st-key-seed"] { padding: 1.1rem 1.1rem .8rem 1.1rem; border-radius: 16px; }
+  .sig { grid-template-columns: 4rem 1fr 2.4rem; }
+}

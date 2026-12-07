@@ -1,0 +1,62 @@
+# Manual / tag-triggered deployment to AWS (ECR + CodeDeploy). Kept separate from CI so a
+# push to an arbitrary branch can never reach production.
+#
+# One-time setup (repository *variables*, not secrets - authentication uses GitHub OIDC):
+#   AWS_REGION, AWS_ROLE_ARN, ECR_REPOSITORY, DEPLOY_BUCKET, CODEDEPLOY_APP, CODEDEPLOY_GROUP
+# The IAM role must trust token.actions.githubusercontent.com for this repository.
+name: Deploy
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Fetch model artifacts from the DVC remote
+        run: |
+          python -m pip install "dvc[s3]"
+          dvc pull clean features interactions
+
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image (immutable SHA tag + latest)
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}
+        run: |
+          docker build -t "$IMAGE:${GITHUB_SHA}" -t "$IMAGE:latest" .
+          docker push "$IMAGE:${GITHUB_SHA}"
+          docker push "$IMAGE:latest"
+          printf 'IMAGE_URI=%s\nAWS_REGION=%s\n' "$IMAGE:${GITHUB_SHA}" "${{ vars.AWS_REGION }}" \
+            > deploy/scripts/image.env
+
+      - name: Create CodeDeploy bundle and deploy
+        run: |
+          zip -r deployment.zip appspec.yml deploy/scripts
+          aws s3 cp deployment.zip "s3://${{ vars.DEPLOY_BUCKET }}/deployment-${GITHUB_SHA}.zip"
+          aws deploy create-deployment \
+            --application-name "${{ vars.CODEDEPLOY_APP }}" \
+            --deployment-group-name "${{ vars.CODEDEPLOY_GROUP }}" \
+            --deployment-config-name CodeDeployDefault.AllAtOnce \
+            --s3-location "bucket=${{ vars.DEPLOY_BUCKET }},key=deployment-${GITHUB_SHA}.zip,bundleType=zip" \
+            --file-exists-behavior OVERWRITE

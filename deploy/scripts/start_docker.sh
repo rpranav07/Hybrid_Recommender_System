@@ -1,25 +1,20 @@
 #!/bin/bash
-# Log everything to start_docker.log
-exec > /home/ubuntu/start_docker.log 2>&1
+# Pull and (re)start the container. IMAGE_URI / AWS_REGION come from image.env, which the
+# deploy workflow generates - no account IDs or registry names are hardcoded in the repo.
+set -euo pipefail
+exec > >(tee -a /home/ubuntu/start_docker.log) 2>&1
 
-echo "Logging in to ECR..."
-aws ecr get-login-password --region ap-south-1 | docker login --username AWS --password-stdin 891377050051.dkr.ecr.ap-south-1.amazonaws.com
+source "$(dirname "$0")/image.env"
+REGISTRY="${IMAGE_URI%%/*}"
 
-echo "Pulling Docker image..."
-docker pull 891377050051.dkr.ecr.ap-south-1.amazonaws.com/spotify_hybrid_recsys:latest
+echo "Logging in to ${REGISTRY}..."
+aws ecr get-login-password --region "${AWS_REGION}" | docker login --username AWS --password-stdin "${REGISTRY}"
 
-echo "Checking for existing container..."
-if [ "$(docker ps -q -f name=hybrid_recsys)" ]; then
-    echo "Stopping existing container..."
-    docker stop hybrid_recsys
-fi
+echo "Pulling ${IMAGE_URI}..."
+docker pull "${IMAGE_URI}"
 
-if [ "$(docker ps -aq -f name=hybrid_recsys)" ]; then
-    echo "Removing existing container..."
-    docker rm hybrid_recsys
-fi
+docker rm -f hybrid_recsys 2>/dev/null || true
 
-echo "Starting new container..."
-docker run -d -p 80:8000 --name hybrid_recsys 891377050051.dkr.ecr.ap-south-1.amazonaws.com/spotify_hybrid_recsys:latest
-
-echo "Container started successfully."
+echo "Starting container..."
+docker run -d --name hybrid_recsys --restart unless-stopped -p 80:8000 "${IMAGE_URI}"
+echo "Container started."

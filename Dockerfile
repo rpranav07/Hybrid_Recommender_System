@@ -1,36 +1,35 @@
-# set up the base image
-FROM python:3.12
+# syntax=docker/dockerfile:1
+# --- builder: resolve and install pinned dependencies into a venv -------------------------
+FROM python:3.12-slim AS builder
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /build
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+COPY requirements.lock .
+RUN pip install -r requirements.lock
+COPY pyproject.toml README.md ./
+COPY src ./src
+RUN pip install --no-deps .
 
-# set the working directory
-WORKDIR /app/
-
-# copy the requirements file to workdir
-COPY requirements.txt .
-
-# install the requirements
-RUN pip install -r requirements.txt
-
-# Copy all required data files at once
-COPY ./data/collab_filtered_data.csv \
-     ./data/interaction_matrix.npz \
-     ./data/track_ids.npy \
-     ./data/cleaned_data.csv \
-     ./data/transformed_data.npz \
-     ./data/transformed_hybrid_data.npz \
-     ./data/
-
-
-# Copy all required Python scripts at once
-COPY app.py \
-     collaborative_filtering.py \
-     content_based_filtering.py \
-     hybrid_recommendations.py \
-     data_cleaning.py \
-     transform_filtered_data.py \
-     ./
-
-# expose the port on the container
+# --- runtime: small image, non-root user, healthcheck --------------------------------------
+FROM python:3.12-slim
+ENV PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH" \
+    RECSYS_ARTIFACT_DIR=/app/artifacts \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
+RUN useradd --create-home --uid 10001 appuser
+WORKDIR /app
+COPY --from=builder /opt/venv /opt/venv
+COPY app.py ./
+COPY assets ./assets
+COPY .streamlit ./.streamlit
+# Generated artifacts (from `dvc pull`/`make pipeline`, or `make demo` for the sample set).
+# Pass a different directory with: --build-arg ARTIFACTS=artifacts/sample
+ARG ARTIFACTS=artifacts
+COPY ${ARTIFACTS} /app/artifacts
+RUN chown -R appuser:appuser /app
+USER appuser
 EXPOSE 8000
-
-# run the streamlit app
-CMD [ "streamlit", "run", "app.py", "--server.port", "8000", "--server.address", "0.0.0.0"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/_stcore/health').status == 200 else 1)"
+CMD ["streamlit", "run", "app.py", "--server.port=8000", "--server.address=0.0.0.0"]

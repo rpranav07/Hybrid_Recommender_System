@@ -1,4 +1,5 @@
 #!/bin/bash
+set -euo pipefail
 
 # Ensure that the script runs in non-interactive mode
 export DEBIAN_FRONTEND=noninteractive
